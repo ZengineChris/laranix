@@ -4,8 +4,38 @@ default:
 
 # Install fresh Laravel project
 install:
-    composer create-project laravel/laravel:^12.0 .
-    @just setup
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "📦 Installing Laravel 12..."
+
+    # Remove empty directories created by devenv to avoid conflicts
+    rm -rf bootstrap storage
+
+    # Create Laravel in a temp directory
+    TEMP_DIR=$(mktemp -d)
+    composer create-project laravel/laravel:^12.0 "$TEMP_DIR" --no-interaction
+
+    echo "📁 Moving Laravel files to current directory..."
+    # Move all Laravel files except .git (preserve our git repo)
+    shopt -s dotglob
+    for item in "$TEMP_DIR"/*; do
+        basename_item=$(basename "$item")
+        # Skip .git directory to preserve our repo
+        if [ "$basename_item" != ".git" ]; then
+            if [ -e "$basename_item" ]; then
+                echo "⚠️  Skipping $basename_item (already exists)"
+            else
+                mv "$item" ./
+            fi
+        fi
+    done
+
+    # Cleanup temp directory
+    rm -rf "$TEMP_DIR"
+
+    echo "✅ Laravel installed!"
+    echo "🔧 Running setup..."
+    just setup
 
 # Setup Laravel after clone
 setup:
@@ -40,9 +70,11 @@ dev:
 serve:
     php artisan serve
 
+# Run Vite (no memory restrictions)
 vite:
     npm run dev
 
+# Build production assets
 build:
     npm run build
 
@@ -146,3 +178,26 @@ status:
     @redis-cli ping || echo "Not running"
     @echo ""
     @php artisan --version
+
+# LSP and IDE Tools
+# Generate Laravel IDE helper files for better autocomplete
+ide-helpers:
+    composer require --dev barryvdh/laravel-ide-helper || true
+    php artisan ide-helper:generate
+    php artisan ide-helper:models --nowrite
+    php artisan ide-helper:meta
+    @echo "✅ IDE helper files generated!"
+
+# Run Psalm static analysis (install first: composer require --dev psalm/plugin-laravel)
+psalm:
+    ./vendor/bin/psalm || echo "Install: composer require --dev psalm/plugin-laravel"
+
+# Run PHPStan static analysis (install first: composer require --dev nunomaduro/larastan)
+phpstan:
+    ./vendor/bin/phpstan analyse || echo "Install: composer require --dev nunomaduro/larastan"
+
+# Check LSP servers are available
+lsp-check:
+    @echo "Checking LSP servers:"
+    @which phpactor && phpactor --version || echo "phpactor not found"
+    @which psalm && psalm --version || echo "psalm not found"

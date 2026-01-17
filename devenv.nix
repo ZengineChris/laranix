@@ -6,6 +6,13 @@
     git
     just
     jq
+
+    # PHP Language Servers
+    phpactor          # Comprehensive PHP LSP with refactoring, goto definition, etc.
+    php82Packages.psalm
+
+    # PHP Formatters
+    php82Packages.php-cs-fixer  # Alternative formatter (Pint is included with Laravel)
   ];
 
   # PHP 8.2 with all Laravel-required extensions
@@ -15,15 +22,8 @@
 
     extensions = [ "redis" "xdebug" "pgsql" "pdo_pgsql" ];
 
-    fpm.pools.web = {
-      settings = {
-        "pm" = "dynamic";
-        "pm.max_children" = 10;
-        "pm.start_servers" = 2;
-        "pm.min_spare_servers" = 1;
-        "pm.max_spare_servers" = 5;
-      };
-    };
+    # Disable FPM - we use 'php artisan serve' instead
+    fpm.pools = {};
 
     ini = ''
       memory_limit = 1G
@@ -41,10 +41,10 @@
     '';
   };
 
-  # Node.js 20 for Vite
+  # Node.js 22 (latest LTS) for Vite
   languages.javascript = {
     enable = true;
-    package = pkgs.nodejs_20;
+    package = pkgs.nodejs_22;
     npm.enable = true;
   };
 
@@ -60,6 +60,21 @@
       CREATE USER laranix WITH PASSWORD 'laranix' CREATEDB;
       GRANT ALL PRIVILEGES ON DATABASE laranix TO laranix;
       GRANT ALL PRIVILEGES ON DATABASE laranix_test TO laranix;
+
+      -- Grant schema permissions
+      \c laranix
+      GRANT ALL ON SCHEMA public TO laranix;
+      GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO laranix;
+      GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO laranix;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO laranix;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO laranix;
+
+      \c laranix_test
+      GRANT ALL ON SCHEMA public TO laranix;
+      GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO laranix;
+      GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO laranix;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO laranix;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO laranix;
     '';
     listen_addresses = "127.0.0.1";
     settings = {
@@ -163,5 +178,28 @@
     tinker.exec = "php artisan tinker";
     migrate.exec = "php artisan migrate";
     test.exec = "php artisan test";
+  };
+
+  # Process management - auto-start Laravel and Vite with devenv up
+  processes = {
+    # Only start Laravel if artisan exists (i.e., Laravel is installed)
+    laravel.exec = ''
+      if [ -f artisan ]; then
+        php artisan serve
+      else
+        echo "Laravel not installed yet. Run 'just install' first."
+        sleep infinity
+      fi
+    '';
+
+    # Auto-start Vite (no memory limit)
+    vite.exec = ''
+      if [ -d node_modules ]; then
+        npm run dev
+      else
+        echo "Node modules not installed yet. Run 'npm install' first."
+        sleep infinity
+      fi
+    '';
   };
 }
