@@ -76,6 +76,8 @@ nix flake update
 
 This creates `flake.lock` with pinned dependency versions.
 
+**Note**: The `devenv-root.txt` file is automatically created/updated by `.envrc`. If you're not using direnv, make sure this file exists with your project path before running `nix develop`.
+
 ### 2. Enter Development Environment
 
 ```bash

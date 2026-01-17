@@ -24,6 +24,14 @@
           default = devenv.lib.mkShell {
             inherit inputs pkgs;
             modules = [
+              {
+                # https://devenv.sh/guides/using-with-flakes/
+                devenv.root =
+                  let
+                    devenvRootFileContent = builtins.readFile ./devenv-root.txt;
+                  in
+                  builtins.dirOf devenvRootFileContent;
+              }
               ./devenv.nix
             ];
           };
